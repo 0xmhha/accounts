@@ -21,6 +21,8 @@
 //	token      ERC-20 / NativeCoinAdapter bindings + EIP-2612 permit + EIP-3009
 //	governance read bindings for validator/minter/blacklist state
 //	transport  JSON-RPC client + account state (Extra flag) queries
+//	protocol   per-chain profiles (tx-type set, account model, system
+//	           contracts) for multi-chain use: stablenet / wbft / wemix
 //	mobile     gomobile-safe facade for Android/iOS bindings
 //	types      primitive value types (Address, Hash)
 //
