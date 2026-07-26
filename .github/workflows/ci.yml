@@ -42,9 +42,14 @@ jobs:
         run: |
           dbus-run-session -- bash -c '
             set -euo pipefail
-            # Create/unlock the default keyring with an empty password and start
-            # the Secret Service on the session bus; export its env vars.
-            eval "$(echo -n "" | gnome-keyring-daemon --unlock --components=secrets)"
+            # Initialise the "login" keyring (the default collection) with a fixed
+            # password in --login mode, which CREATES it headlessly with no GUI
+            # prompter, then start the Secret Service on top of it. A plain
+            # --unlock does not create a missing login collection, so secret-tool
+            # would otherwise fall back to the graphical prompter and fail.
+            eval "$(printf %s "ci-pw" | gnome-keyring-daemon --daemonize --login)"
+            eval "$(printf %s "ci-pw" | gnome-keyring-daemon --start --components=secrets)"
+            sleep 1
             # Fail fast if the Secret Service is not actually reachable.
             printf "probe" | secret-tool store --label=probe service ci.probe key v
             test "$(secret-tool lookup service ci.probe key v)" = "probe"
