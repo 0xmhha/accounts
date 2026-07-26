@@ -1,9 +1,30 @@
 // Package vault manages a collection of password-encrypted accounts on top of a
 // pluggable storage Backend. Each account is stored as a keystore-v3 document
 // keyed by its address. Backends decide WHERE the (already password-encrypted)
-// keystores live: a directory (FileBackend), memory (MemoryBackend), or the OS
-// keychain (KeychainBackend, darwin). HSM/other secure stores implement the
-// same Backend interface.
+// keystores live:
+//
+//   - MemoryBackend   in-process memory (tests, ephemeral use)
+//   - FileBackend     a directory, one file per account
+//   - KeychainBackend the OS Secret Service: macOS Keychain (`security`) and
+//     Linux libsecret (`secret-tool`)
+//
+// All backends store the same password-encrypted keystore blob, so the OS
+// integrations add a second, OS-bound layer rather than replacing the password.
+//
+// Windows has no OS-secret-service backend here: FileBackend is the supported
+// path (the same model go-ethereum uses on Windows). A Windows DPAPI/Credential
+// Manager backend was intentionally deferred — it cannot be runtime-tested in
+// this project's environment, and DPAPI blobs are non-portable (bound to the OS
+// user, unrecoverable after account or machine changes), which is a poor fit for
+// key material without a battle-tested implementation and explicit warnings.
+//
+// HSM / smart cards are deliberately NOT modeled as a Backend. A Backend hands
+// back the stored key bytes for in-process decryption, whereas an HSM never
+// exports the private key: it signs internally. The correct integration is a
+// signer that satisfies crypto's signing contract and delegates to PKCS#11,
+// keeping the key on the device — a separate concern from this key-at-rest
+// store. That belongs alongside the signing packages, not here, and requires
+// CGO plus the hardware, so it is left as a documented extension point.
 //
 // Spec: docs/adr/ADR-0003.
 package vault
@@ -123,7 +144,9 @@ func (v *Vault) Delete(addr types.Address) error {
 // ErrNotFound is returned by a Backend when an id is absent.
 var ErrNotFound = fmt.Errorf("vault: not found")
 
-// Compile-time checks that all backends satisfy Backend.
+// Compile-time checks that all backends satisfy Backend. KeychainBackend is
+// defined on every platform (real impl on macOS/Linux, a clear-error stub
+// elsewhere), so these hold in any build.
 var (
 	_ Backend = (*MemoryBackend)(nil)
 	_ Backend = (*FileBackend)(nil)
