@@ -30,8 +30,10 @@ func TestKeychainIntegration(t *testing.T) {
 		t.Fatalf("Read(absent) = %v, want ErrNotFound", err)
 	}
 
-	// Deleting an absent id is a no-op success on secret-tool (clear exits 0).
-	if err := backend.Delete("00000000000000000000000000000000000000ff"); err != nil {
-		t.Fatalf("Delete(absent) = %v, want nil (clear is idempotent)", err)
+	// Deleting an absent id reports ErrNotFound, matching the macOS and file
+	// backends. (secret-tool clear exits 1 with empty stderr when nothing
+	// matched, which delItem classifies as not-found.)
+	if err := backend.Delete("00000000000000000000000000000000000000ff"); err != ErrNotFound {
+		t.Fatalf("Delete(absent) = %v, want ErrNotFound", err)
 	}
 }

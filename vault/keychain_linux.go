@@ -56,8 +56,15 @@ func (s *secretToolStore) getItem(account string) ([]byte, error) {
 }
 
 func (s *secretToolStore) delItem(account string) error {
-	// `clear` exits 0 whether or not it matched, so absence is a no-op success;
-	// a non-nil error here is a real store failure.
-	_, _, _, err := runCLI(nil, "secret-tool", "clear", "service", s.service, "account", account)
-	return err
+	// `clear` exits 1 with empty stderr when nothing matched (same signal as a
+	// missing lookup), so classify that as ErrNotFound to stay consistent with
+	// the macOS and file backends; a message on stderr means a real failure.
+	_, errBuf, code, err := runCLI(nil, "secret-tool", "clear", "service", s.service, "account", account)
+	if err != nil {
+		if secretToolNotFound(code, errBuf) {
+			return ErrNotFound
+		}
+		return err
+	}
+	return nil
 }
