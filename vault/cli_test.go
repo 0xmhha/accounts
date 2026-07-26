@@ -29,9 +29,9 @@ func TestSecretToolNotFound(t *testing.T) {
 		stderr string
 		want   bool
 	}{
-		{1, "", true},                                  // absent: exit 1, no diagnostic
-		{1, "  \n", true},                              // whitespace-only stderr still absent
-		{1, "No such secret service", false},           // real failure with a message
+		{1, "", true},                        // absent: exit 1, no diagnostic
+		{1, "  \n", true},                    // whitespace-only stderr still absent
+		{1, "No such secret service", false}, // real failure with a message
 		{1, "Cannot create item in a locked collection", false},
 		{0, "", false},  // success
 		{-1, "", false}, // binary missing (could not start)
