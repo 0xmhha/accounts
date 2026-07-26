@@ -71,6 +71,29 @@ type vectors struct {
 			Address string `json:"address"`
 		} `json:"accounts"`
 	} `json:"hdwallet"`
+	DynamicFee struct {
+		PrivKey   string `json:"privKey"`
+		ChainID   int64  `json:"chainId"`
+		Nonce     uint64 `json:"nonce"`
+		GasTipCap string `json:"gasTipCap"`
+		GasFeeCap string `json:"gasFeeCap"`
+		Gas       uint64 `json:"gas"`
+		To        string `json:"to"`
+		Value     string `json:"value"`
+		Raw       string `json:"raw"`
+	} `json:"dynamicFee"`
+	FeeDelegate struct {
+		SenderKey   string `json:"senderKey"`
+		FeePayerKey string `json:"feePayerKey"`
+		ChainID     int64  `json:"chainId"`
+		Nonce       uint64 `json:"nonce"`
+		GasTipCap   string `json:"gasTipCap"`
+		GasFeeCap   string `json:"gasFeeCap"`
+		Gas         uint64 `json:"gas"`
+		To          string `json:"to"`
+		Value       string `json:"value"`
+		Raw         string `json:"raw"`
+	} `json:"feeDelegate"`
 }
 
 func load(t *testing.T) *vectors {
@@ -157,6 +180,44 @@ func TestConformanceEIP712Mail(t *testing.T) {
 	}
 	if got := "0x" + hex.EncodeToString(d); got != want {
 		t.Errorf("eip712 mail digest = %s, want %s", got, want)
+	}
+}
+
+func bigStr(s string) *big.Int { n, _ := new(big.Int).SetString(s, 10); return n }
+
+func TestConformanceDynamicFee(t *testing.T) {
+	v := load(t).DynamicFee
+	priv, _ := crypto.PrivKeyFromBytes(unhex(v.PrivKey))
+	to, _ := types.HexToAddress(v.To)
+	tr := &tx.DynamicFeeTx{
+		ChainID: big.NewInt(v.ChainID), Nonce: v.Nonce,
+		GasTipCap: bigStr(v.GasTipCap), GasFeeCap: bigStr(v.GasFeeCap),
+		Gas: v.Gas, To: &to, Value: bigStr(v.Value),
+	}
+	if err := tr.Sign(priv); err != nil {
+		t.Fatal(err)
+	}
+	if got := "0x" + hex.EncodeToString(tr.Encode()); got != v.Raw {
+		t.Errorf("0x02 raw = %s, want %s", got, v.Raw)
+	}
+}
+
+func TestConformanceFeeDelegate(t *testing.T) {
+	v := load(t).FeeDelegate
+	senderKey, _ := crypto.PrivKeyFromBytes(unhex(v.SenderKey))
+	feePayerKey, _ := crypto.PrivKeyFromBytes(unhex(v.FeePayerKey))
+	to, _ := types.HexToAddress(v.To)
+	fd := &tx.FeeDelegateTx{Sender: tx.DynamicFeeTx{
+		ChainID: big.NewInt(v.ChainID), Nonce: v.Nonce,
+		GasTipCap: bigStr(v.GasTipCap), GasFeeCap: bigStr(v.GasFeeCap),
+		Gas: v.Gas, To: &to, Value: bigStr(v.Value),
+	}}
+	if err := fd.Sign(senderKey, feePayerKey); err != nil {
+		t.Fatal(err)
+	}
+	raw, _ := fd.Encode()
+	if got := "0x" + hex.EncodeToString(raw); got != v.Raw {
+		t.Errorf("0x16 raw = %s, want %s", got, v.Raw)
 	}
 }
 
