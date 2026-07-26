@@ -27,9 +27,10 @@
 | 2e | [`spec/protocol/v0/params.md`](./spec/protocol/v0/params.md) | chainId/포크/가스팁 |
 | 2f | [`spec/protocol/v0/rpc.md`](./spec/protocol/v0/rpc.md) + [`rpc.openrpc.json`](./spec/protocol/v0/rpc.openrpc.json) | JSON-RPC 표면 |
 | 3 | [`spec/conformance/vectors-schema.md`](./spec/conformance/vectors-schema.md) | 골든 벡터 스키마·커버리지 |
-| 4 | [`adr/`](./adr/) | 착수 전 결정(ADR-0001~0004) |
+| 4 | [`adr/`](./adr/) | 착수 전 결정(ADR-0001~0005) |
 | 5 | [`threat-model.md`](./threat-model.md) | 위협 모델(보안) |
 | 6 | [`plans/2026-07-19-…-cycle1-plan.md`](./plans/2026-07-19-go-stablenet-accounts-sdk-cycle1-plan.md) | 구현 계획 P1~P7 |
+| 7 | [`plans/2026-07-26-e-knowledge-mcp-plan.md`](./plans/2026-07-26-e-knowledge-mcp-plan.md) | E: 지식화 + MCP 서버 계획 |
 
 ## 3. 착수 전 결정 (ADR) — 사용자 확인 필요
 
@@ -39,6 +40,7 @@
 | [0002](./adr/ADR-0002-repo-topology.md) | 저장소 토폴로지 | 모노레포 | **Accepted** |
 | [0003](./adr/ADR-0003-key-storage-abstraction.md) | 키 저장 추상화 | 최소 KeyStore + 2 백엔드 | **Accepted** |
 | [0004](./adr/ADR-0004-typescript-core-strategy.md) | TS 코어 전략 | ox/noble 네이티브 + 0x16만 | **Accepted** |
+| [0005](./adr/ADR-0005-knowledge-and-mcp-server.md) | 지식화 + MCP 서버 | 별도 `accounts-mcp`(Go), resources + SDK-백엔드 tools | **Proposed** |
 
 > **ADR-0001(라이선스) 확정:** SDK는 **permissive(MIT/Apache)** 배포를 목표로 하며, go-stablenet(LGPL/GPL)을 import하지 않는다. StableNet 고유의 작은 로직(0x16·Extra)만 clean-room 재구현하고 골든 벡터로 노드 일치를 보증한다. 이로써 permissive 배포와 보안(감사 표면 최소)을 동시에 달성한다. 잔여: 최종 라이선스 텍스트(MIT vs Apache-2.0)는 착수 시 확정.
 
