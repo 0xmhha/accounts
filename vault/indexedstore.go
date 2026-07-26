@@ -62,8 +62,12 @@ func (b *indexedStore) Read(id string) ([]byte, error) {
 }
 
 func (b *indexedStore) Delete(id string) error {
+	// Surface the underlying store's error verbatim: delItem returns ErrNotFound
+	// for a genuinely absent id and a real error for a store failure (locked
+	// keyring, missing daemon). Collapsing both to ErrNotFound would hide a
+	// broken store behind a benign "not found".
 	if err := b.store.delItem(id); err != nil {
-		return ErrNotFound
+		return err
 	}
 	set := b.readIndex()
 	delete(set, id)

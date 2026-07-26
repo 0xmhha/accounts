@@ -8,6 +8,7 @@ import "testing"
 type fakeItemStore struct {
 	m       map[string][]byte
 	setErr  error // injected to simulate a write failure
+	delErr  error // injected to simulate a delete/store failure
 	setSeen int
 }
 
@@ -33,6 +34,9 @@ func (f *fakeItemStore) getItem(account string) ([]byte, error) {
 }
 
 func (f *fakeItemStore) delItem(account string) error {
+	if f.delErr != nil {
+		return f.delErr
+	}
 	if _, ok := f.m[account]; !ok {
 		return ErrNotFound
 	}
@@ -98,6 +102,25 @@ func TestIndexedStoreDeleteMissing(t *testing.T) {
 		t.Fatalf("Delete(missing) = %v, want ErrNotFound", err)
 	}
 }
+
+// TestIndexedStoreDeleteErrorPropagates ensures a real store failure on delete
+// (e.g. a locked keyring) is surfaced rather than masked as ErrNotFound.
+func TestIndexedStoreDeleteErrorPropagates(t *testing.T) {
+	fake := newFakeItemStore()
+	fake.m["aa"] = []byte("x")
+	fake.delErr = errTestStoreDown
+	b := &indexedStore{store: fake}
+	err := b.Delete("aa")
+	if err == nil || err == ErrNotFound {
+		t.Fatalf("Delete = %v, want the underlying store error surfaced", err)
+	}
+}
+
+var errTestStoreDown = &storeDownError{}
+
+type storeDownError struct{}
+
+func (*storeDownError) Error() string { return "secret store unavailable" }
 
 // TestIndexedStoreWriteErrorPropagates ensures a failing secret write is not
 // masked and does not touch the index.

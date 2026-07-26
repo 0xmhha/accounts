@@ -3,10 +3,7 @@
 package vault
 
 import (
-	"bytes"
 	"encoding/base64"
-	"fmt"
-	"os/exec"
 	"strings"
 )
 
@@ -18,9 +15,10 @@ import (
 //
 // Requires the `secret-tool` binary (Debian/Ubuntu: libsecret-tools, Fedora:
 // libsecret). If it is missing or no Secret Service is running, operations
-// return an error rather than silently succeeding. Not exercised in CI (it
+// return an error rather than reporting "not found". Not exercised in CI (it
 // needs a live keyring daemon); the reusable logic is covered by
-// indexedstore_test.go via a fake itemStore.
+// indexedstore_test.go via a fake itemStore, and the not-found classification by
+// cli_test.go.
 type KeychainBackend struct {
 	indexedStore
 }
@@ -34,33 +32,21 @@ func NewKeychainBackend(service string) *KeychainBackend {
 // secretToolStore implements itemStore via the libsecret `secret-tool` CLI.
 type secretToolStore struct{ service string }
 
-func (s *secretToolStore) run(input []byte, args ...string) ([]byte, error) {
-	cmd := exec.Command("secret-tool", args...)
-	if input != nil {
-		cmd.Stdin = bytes.NewReader(input)
-	}
-	var out, errBuf bytes.Buffer
-	cmd.Stdout = &out
-	cmd.Stderr = &errBuf
-	if err := cmd.Run(); err != nil {
-		return nil, fmt.Errorf("secret-tool %s: %w: %s", args[0], err, strings.TrimSpace(errBuf.String()))
-	}
-	return out.Bytes(), nil
-}
-
 func (s *secretToolStore) setItem(account string, data []byte) error {
 	// secret-tool reads the secret from stdin; base64 keeps it single-line text.
 	enc := base64.StdEncoding.EncodeToString(data)
 	label := s.service + "/" + account
-	_, err := s.run([]byte(enc), "store", "--label="+label, "service", s.service, "account", account)
+	_, _, _, err := runCLI([]byte(enc), "secret-tool", "store", "--label="+label, "service", s.service, "account", account)
 	return err
 }
 
 func (s *secretToolStore) getItem(account string) ([]byte, error) {
-	// `lookup` exits non-zero with empty output when the attribute set is absent.
-	out, err := s.run(nil, "lookup", "service", s.service, "account", account)
+	out, errBuf, code, err := runCLI(nil, "secret-tool", "lookup", "service", s.service, "account", account)
 	if err != nil {
-		return nil, ErrNotFound
+		if secretToolNotFound(code, errBuf) {
+			return nil, ErrNotFound
+		}
+		return nil, err // real store error (no service / locked) — surfaced
 	}
 	dec, decErr := base64.StdEncoding.DecodeString(strings.TrimSpace(string(out)))
 	if decErr != nil {
@@ -70,6 +56,8 @@ func (s *secretToolStore) getItem(account string) ([]byte, error) {
 }
 
 func (s *secretToolStore) delItem(account string) error {
-	_, err := s.run(nil, "clear", "service", s.service, "account", account)
+	// `clear` exits 0 whether or not it matched, so absence is a no-op success;
+	// a non-nil error here is a real store failure.
+	_, _, _, err := runCLI(nil, "secret-tool", "clear", "service", s.service, "account", account)
 	return err
 }
