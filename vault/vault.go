@@ -7,10 +7,16 @@
 //   - FileBackend     a directory, one file per account
 //   - KeychainBackend the OS Secret Service: macOS Keychain (`security`) and
 //     Linux libsecret (`secret-tool`)
-//   - DPAPIBackend    Windows, files wrapped with the Data Protection API
 //
 // All backends store the same password-encrypted keystore blob, so the OS
 // integrations add a second, OS-bound layer rather than replacing the password.
+//
+// Windows has no OS-secret-service backend here: FileBackend is the supported
+// path (the same model go-ethereum uses on Windows). A Windows DPAPI/Credential
+// Manager backend was intentionally deferred — it cannot be runtime-tested in
+// this project's environment, and DPAPI blobs are non-portable (bound to the OS
+// user, unrecoverable after account or machine changes), which is a poor fit for
+// key material without a battle-tested implementation and explicit warnings.
 //
 // HSM / smart cards are deliberately NOT modeled as a Backend. A Backend hands
 // back the stored key bytes for in-process decryption, whereas an HSM never
@@ -138,12 +144,11 @@ func (v *Vault) Delete(addr types.Address) error {
 // ErrNotFound is returned by a Backend when an id is absent.
 var ErrNotFound = fmt.Errorf("vault: not found")
 
-// Compile-time checks that all backends satisfy Backend. KeychainBackend and
-// DPAPIBackend are defined on every platform (real impl or a clear-error stub),
-// so these hold in any build.
+// Compile-time checks that all backends satisfy Backend. KeychainBackend is
+// defined on every platform (real impl on macOS/Linux, a clear-error stub
+// elsewhere), so these hold in any build.
 var (
 	_ Backend = (*MemoryBackend)(nil)
 	_ Backend = (*FileBackend)(nil)
 	_ Backend = (*KeychainBackend)(nil)
-	_ Backend = (*DPAPIBackend)(nil)
 )
